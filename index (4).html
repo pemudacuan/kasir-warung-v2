@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WARUNG ABANG V2</title>
+<style>
+  body{font-family:sans-serif;background:#FFF3E0;margin:0;padding:10px}
+  h1{background:#FF6B00;color:#fff;padding:15px;border-radius:12px;text-align:center;margin:0;font-size:22px}
+  .box{background:#fff;padding:12px;border-radius:10px;margin:10px 0;box-shadow:0 1px 4px #ccc}
+  input{padding:11px;margin:4px 0;border-radius:8px;border:1px solid #ddd;width:100%;box-sizing:border-box;font-size:15px}
+  button{padding:11px;border-radius:8px;border:none;font-weight:bold;font-size:15px;cursor:pointer}
+  .btn-orange{background:#FF6B00;color:#fff;width:100%}
+  .btn-green{background:#00A651;color:#fff;width:100%}
+  .btn-qty{width:38px;padding:8px;background:#FF6B00;color:#fff;font-size:16px}
+  .btn-del{background:#ffebee;color:#d32f2f;padding:6px 10px;font-size:13px}
+  .item{background:#fff;padding:11px;margin:7px 0;border-radius:10px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px #ccc}
+  .row-stok{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee}
+  .total{font-size:20px;font-weight:bold;text-align:right}
+  .small{font-size:12px;color:#888}
+</style>
+</head>
+<body>
+
+<h1>🏪 WARUNG ABANG V2<br><span style="font-size:13px;font-weight:normal">Kasir Bisa Tambah Barang Sendiri</span></h1>
+
+<div class="box">
+  <b>🔍 Cari Barang</b>
+  <input id="cari" placeholder="Ketik nama barang..." oninput="tampil()">
+</div>
+
+<div id="list"></div>
+
+<div class="box total">
+  Total: Rp <span id="total">0</span><br><br>
+  <button class="btn-green" onclick="bayar()">💰 BAYAR & STRUK</button><br><br>
+  <button onclick="reset()" style="background:#eee;width:100%">🔄 Reset Keranjang</button>
+</div>
+
+<div class="box">
+  <b>➕ Tambah Barang Baru (Untuk Kadai Abang)</b>
+  <input id="namaBaru" placeholder="Nama barang, contoh: Gas 3Kg">
+  <input id="hargaBaru" type="number" placeholder="Harga, contoh: 22000">
+  <button class="btn-orange" onclick="tambahBarang()">+ SIMPAN BARANG BARU</button>
+  <p class="small">Barang baru langsung tersimpan di HP abang, ndak hilang walau ditutup!</p>
+</div>
+
+<div class="box">
+  <b>📦 Semua Barang Kadai Abang</b>
+  <div id="daftarBarang"></div>
+  <button onclick="kembaliDefault()" style="background:#eee;width:100%;margin-top:8px">↩️ Kembalikan ke Barang Awal</button>
+</div>
+
+<script>
+let def = [
+  {n:"Indomie Goreng",h:3500},
+  {n:"Indomie Kuah",h:3500},
+  {n:"Beras 1 Kg",h:15000},
+  {n:"Minyak Goreng 1L",h:18000},
+  {n:"Gula 1 Kg",h:17000},
+  {n:"Kopi Sachet",h:1500},
+  {n:"Teh Botol",h:5000},
+  {n:"Air Mineral",h:3500},
+  {n:"Telur 1 Butir",h:2000}
+];
+
+let barang = JSON.parse(localStorage.getItem('barangAbang') || 'null') || [...def];
+let keranjang = {};
+
+function simpan() {
+  localStorage.setItem('barangAbang', JSON.stringify(barang));
+}
+
+function tampil() {
+  let q = (document.getElementById('cari').value || '').toLowerCase();
+  let html = '';
+  let daftarHtml = '';
+  let totalHarga = 0;
+
+  barang.forEach((b, i) => {
+    let qty = keranjang[i] || 0;
+    totalHarga += b.h * qty;
+
+    daftarHtml += `
+      <div class="row-stok">
+        <span>${b.n} - <b>Rp ${b.h.toLocaleString('id-ID')}</b></span>
+        <button class="btn-del" onclick="hapusBarang(${i})">Hapus</button>
+      </div>`;
+
+    if (!b.n.toLowerCase().includes(q)) return;
+    html += `
+      <div class="item">
+        <div>
+          <b>${b.n}</b><br>
+          Rp ${b.h.toLocaleString('id-ID')}
+        </div>
+        <div>
+          <button class="btn-qty" onclick="ubahQty(${i}, -1)">-</button>
+          <span style="margin:0 10px;font-weight:bold;font-size:16px">${qty}</span>
+          <button class="btn-qty" onclick="ubahQty(${i}, 1)">+</button>
+        </div>
+      </div>`;
+  });
+
+  document.getElementById('list').innerHTML = html || '<p class="small" style="text-align:center">Barang ndak ketemu.</p>';
+  document.getElementById('daftarBarang').innerHTML = daftarHtml;
+  document.getElementById('total').innerText = totalHarga.toLocaleString('id-ID');
+}
+
+function ubahQty(i, delta) {
+  keranjang[i] = Math.max(0, (keranjang[i] || 0) + delta);
+  tampil();
+}
+
+function reset() {
+  keranjang = {};
+  tampil();
+}
+
+function bayar() {
+  let total = 0;
+  let rincian = "=== STRUK WARUNG ABANG ===\n";
+  let adaItem = false;
+
+  barang.forEach((b, i) => {
+    let qty = keranjang[i] || 0;
+    if (qty > 0) {
+      adaItem = true;
+      let sub = b.h * qty;
+      total += sub;
+      rincian += `${b.n} x${qty} = Rp ${sub.toLocaleString('id-ID')}\n`;
+    }
+  });
+
+  if (!adaItem) {
+    alert("Keranjang masih kosong, Bang!");
+    return;
+  }
+
+  let uang = prompt(`${rincian}--------------------------\nTOTAL: Rp ${total.toLocaleString('id-ID')}\n\nMasukkan uang pembeli (Rp):`);
+  if (uang === null) return;
+
+  let bayarUang = parseInt(uang.replace(/\D/g, '')) || 0;
+  if (bayarUang < total) {
+    alert(`Uang kurang Rp ${(total - bayarUang).toLocaleString('id-ID')}!`);
+    return;
+  }
+
+  let kembalian = bayarUang - total;
+  alert(`${rincian}--------------------------\nTOTAL: Rp ${total.toLocaleString('id-ID')}\nBAYAR: Rp ${bayarUang.toLocaleString('id-ID')}\nKEMBALI: Rp ${kembalian.toLocaleString('id-ID')}\n\nTarimo kasih alah balanjo!`);
+  reset();
+}
+
+function tambahBarang() {
+  let nama = document.getElementById('namaBaru').value.trim();
+  let harga = parseInt(document.getElementById('hargaBaru').value);
+
+  if (!nama || isNaN(harga) || harga <= 0) {
+    alert("Isi nama barang dan harga yang benar dulu!");
+    return;
+  }
+
+  barang.push({n: nama, h: harga});
+  simpan();
+  document.getElementById('namaBaru').value = '';
+  document.getElementById('hargaBaru').value = '';
+  tampil();
+  alert("Barang berhasil ditambahkan!");
+}
+
+function hapusBarang(i) {
+  if (confirm(`Yakin hapus "${barang[i].n}" dari daftar?`)) {
+    barang.splice(i, 1);
+    keranjang = {};
+    simpan();
+    tampil();
+  }
+}
+
+function kembaliDefault() {
+  if (confirm("Kembalikan daftar barang seperti semula? Barang tambahan akan hilang.")) {
+    barang = [...def];
+    keranjang = {};
+    simpan();
+    tampil();
+  }
+}
+
+tampil();
+</script>
+</body>
+</html>
